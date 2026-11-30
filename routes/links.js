@@ -139,8 +139,8 @@ router.get("/", async (req, res) => {
 });
 
 //This route allows an authenticated user to update the destination URL or label of a link they own.
-router.put("/:code", (req, res) => {
-  const link = findOwnedLink(req.params.code, req.user.id);
+router.put("/:code", async (req, res) => {
+  const link = await findOwnedLink(req.params.code, req.user.id);
   if (!link) {
     return res.status(404).json({ error: "Link not found." });
   }
@@ -167,7 +167,15 @@ router.put("/:code", (req, res) => {
     updates.label = label.trim();
   }
 
-  res.json(updateLink(link.code, updates));
+  const updatedLink = await updateLink(link.code, updates);
+
+  if (!updatedLink) {
+    return res.status(404).json({
+      error: "Link not found.",
+    });
+  }
+
+  return res.status(200).res.json(updateLink);
 });
 
 //This route returns statistics for a specific shortened link owned by the authenticated user.
