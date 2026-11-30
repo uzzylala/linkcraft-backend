@@ -53,7 +53,7 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ error: "Invalid credentials." });
   }
 
-  res.json({ token: signToken(user) });
+  res.json({ user, token: signToken(user) });
 });
 
 export default router;
