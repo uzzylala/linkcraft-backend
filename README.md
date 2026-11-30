@@ -1,307 +1,362 @@
 # LinkCraft
 
-A URL shortener for creators and small marketers. Create short links with
-custom slugs, edit destinations at any time, download QR codes, and see where
-your clicks come from.
+A secure URL shortener REST API built with Node.js, Express 5, and PostgreSQL. LinkCraft allows users to create short links, customize their slugs, manage destinations, generate QR codes, and track link engagement through detailed click analytics.
 
-> This project is not currently hosted. See [Getting started](#getting-started)
-> to run it locally, or [Deployment](#deployment) if you want to host it.
+**Live API:** https://linkcraft-backend.vercel.app/
+
+**Repository:** https://github.com/uzzylala/linkcraft-backend
 
 ## Features
 
-- Register and log in (JWT, bcrypt-hashed passwords)
-- Short links with auto-generated or custom slugs, plus optional labels
-- Edit a link's destination without changing the short URL
-- Delete links, which also removes their click data
-- QR code per link (PNG or SVG)
-- Click analytics: clicks per day, top referring platforms, countries,
-  devices, browsers and operating systems
-- Paginated link list
-- Rate limiting, input validation and security headers (Helmet)
-- Each user can only see and modify their own links
-- Data stored in PostgreSQL, so links and clicks survive restarts
+- **User Authentication:** Register and log in securely using JWT authentication and bcrypt password hashing.
+- **URL Shortening:** Generate short links with automatically generated or custom slugs.
+- **Link Management:** Create, retrieve, update, and delete links.
+- **Custom Labels:** Add labels to organize and identify links.
+- **QR Code Generation:** Generate downloadable QR codes in PNG or SVG format.
+- **Click Analytics:** Track clicks and analyze engagement.
+- **Analytics Breakdown:** View clicks per day, referring platforms, countries, devices, browsers, and operating systems.
+- **Pagination:** Retrieve links through paginated API responses.
+- **Access Control:** Users can only access and manage their own links.
+- **API Security:** Helmet security headers, input validation, and route-specific rate limiting.
+- **Persistent Storage:** PostgreSQL stores users, links, and click records.
 
-## Tech stack
+## Tech Stack
 
-Node.js, Express 5, PostgreSQL (`pg`), JSON Web Tokens, bcryptjs, Helmet,
-express-rate-limit, ua-parser-js, geoip-lite, qrcode.
-
-## Getting started
-
-### Prerequisites
-
-- Node.js 20.11 or newer
-- A PostgreSQL database, either local or hosted (for example on Neon)
-
-### Install
-
-```bash
-git clone https://github.com/your-username/linkcraft-backend.git
-cd linkcraft-backend
-npm install
-```
-
-### Configure
-
-Create a `.env` file in the project root:
-
-```
-PORT=3000
-JWT_SECRET=use-a-long-random-string
-DATABASE_URL=postgres://user:password@localhost:5432/linkcraft
-```
-
-| Variable | Description |
+| Category | Technologies |
 |---|---|
-| `PORT` | Port the server listens on (defaults to 3000) |
-| `JWT_SECRET` | Secret used to sign tokens. Use a long random string |
-| `DATABASE_URL` | PostgreSQL connection string. Hosted providers such as Neon give you one that already includes `?sslmode=require` |
-| `NODE_ENV` | Set to `production` when deployed (enables `trust proxy`) |
+| Runtime | Node.js |
+| Backend Framework | Express 5 |
+| Database | PostgreSQL |
+| Database Client | node-postgres (`pg`) |
+| Authentication | JSON Web Tokens (JWT) |
+| Password Hashing | bcryptjs |
+| Security | Helmet, express-rate-limit |
+| Analytics | ua-parser-js, geoip-lite |
+| QR Codes | qrcode |
+| Deployment | Vercel |
 
-Never commit your `.env` file. It is listed in `.gitignore`.
+## Architecture
 
-### Create the database tables
+LinkCraft follows a modular REST API architecture.
 
-```bash
-npm run db:init
+- **Routes:** Handle authentication, link management, and URL redirection.
+- **Middleware:** Handles authentication and rate limiting.
+- **Database Layer:** Centralizes PostgreSQL queries and data operations.
+- **Utilities:** Handle short-code generation, QR-related functionality, and click analytics.
+
+The Express application is exported for Vercel deployment while retaining the ability to run as a conventional Node.js server locally.
+
+## API Documentation
+
+**Base URL**
+
+```text
+https://linkcraft-backend.vercel.app
 ```
 
-This runs `db/schema.sql` against your database and prints `Schema applied.`
-It is safe to run more than once, because every statement uses
-`IF NOT EXISTS`.
+Protected endpoints require a JWT access token in the request header:
 
-### Run
-
-```bash
-npm run dev     # development, restarts on save
-npm start       # production
+```http
+Authorization: Bearer <token>
 ```
 
-## API
+### Authentication
 
-Send the token as `Authorization: Bearer <token>` on routes marked "yes".
-
-| Method | Path | Auth | Description |
+| Method | Endpoint | Description | Authentication |
 |---|---|---|---|
-| POST | `/api/auth/register` | no | Create an account, returns a token |
-| POST | `/api/auth/login` | no | Log in, returns a token |
-| POST | `/api/links` | yes | Create a link (`url`, optional `slug`, `label`) |
-| GET | `/api/links` | yes | List your links with click counts (`?page=1&limit=10`, max 50) |
-| PUT | `/api/links/:code` | yes | Update `url` and/or `label` |
-| DELETE | `/api/links/:code` | yes | Delete a link and its click data |
-| GET | `/api/links/:code/stats` | yes | Click analytics |
-| GET | `/api/links/:code/qr` | yes | QR code (`?format=svg` for SVG) |
-| GET | `/:code` | no | Redirect to the destination and record the click |
+| POST | `/api/auth/register` | Register a new user | No |
+| POST | `/api/auth/login` | Authenticate an existing user | No |
 
-### Example requests
+### Link Management
 
-#### Register
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| POST | `/api/links` | Create a short link | Yes |
+| GET | `/api/links` | Retrieve the authenticated user's links | Yes |
+| PUT | `/api/links/:code` | Update a link's destination or label | Yes |
+| DELETE | `/api/links/:code` | Delete a link and its click records | Yes |
+| GET | `/api/links/:code/stats` | Retrieve link analytics | Yes |
+| GET | `/api/links/:code/qr` | Generate a QR code | Yes |
+
+### Redirection
+
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| GET | `/:code` | Redirect to the original destination and record the click | No |
+
+## Example API Requests
+
+### 1. Register
 
 ```http
 POST /api/auth/register
 Content-Type: application/json
-
-{ "email": "you@example.com", "password": "at-least-8-chars" }
 ```
-
-Response:
 
 ```json
-{ "token": "eyJhbGciOi..." }
+{
+  "email": "you@example.com",
+  "password": "your-password"
+}
 ```
 
-#### Create a link
+### 2. Log In
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "you@example.com",
+  "password": "your-password"
+}
+```
+
+The authentication endpoints return a JWT token for subsequent protected requests.
+
+### 3. Create a Short Link
 
 ```http
 POST /api/links
 Authorization: Bearer <token>
 Content-Type: application/json
-
-{ "url": "https://example.com", "slug": "my-link", "label": "Launch page" }
 ```
-
-Response (`201 Created`):
 
 ```json
 {
-  "id": 1,
-  "userId": 1,
-  "code": "my-link",
-  "originalUrl": "https://example.com",
-  "label": "Launch page",
-  "createdAt": "2026-10-29T11:22:00.000Z",
-  "shortUrl": "http://localhost:3000/my-link"
+  "url": "https://example.com",
+  "slug": "my-link",
+  "label": "My Website"
 }
 ```
 
-#### List links
+The `slug` and `label` fields are optional.
+
+### 4. Retrieve Links
 
 ```http
 GET /api/links?page=1&limit=10
 Authorization: Bearer <token>
 ```
 
-Response:
+Supports pagination, with a maximum page size of 50 links.
 
-```json
-{
-  "data": [
-    {
-      "id": 1,
-      "userId": 1,
-      "code": "my-link",
-      "originalUrl": "https://example.com",
-      "label": "Launch page",
-      "createdAt": "2026-10-29T11:22:00.000Z",
-      "totalClicks": 3,
-      "shortUrl": "http://localhost:3000/my-link"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 1,
-    "totalPages": 1,
-    "hasNext": false,
-    "hasPrev": false
-  }
-}
-```
-
-#### Get stats
+### 5. Update a Link
 
 ```http
-GET /api/links/my-link/stats
+PUT /api/links/my-link
 Authorization: Bearer <token>
+Content-Type: application/json
 ```
-
-Response:
 
 ```json
 {
-  "code": "my-link",
-  "originalUrl": "https://example.com",
-  "label": "Launch page",
-  "totalClicks": 3,
-  "clicksPerDay": [{ "date": "2026-10-29", "clicks": 3 }],
-  "topPlatforms": [{ "name": "direct", "clicks": 3 }],
-  "topCountries": [{ "name": "NG", "clicks": 3 }],
-  "devices": [{ "name": "desktop", "clicks": 3 }],
-  "browsers": [{ "name": "Chrome", "clicks": 3 }],
-  "operatingSystems": [{ "name": "Windows", "clicks": 3 }]
+  "url": "https://new-destination.com",
+  "label": "Updated Website"
 }
 ```
 
-To attribute a campaign accurately, add `?src=` to the short link, for example
-`http://localhost:3000/my-link?src=newsletter`.
-
-#### Delete a link
+### 6. Delete a Link
 
 ```http
 DELETE /api/links/my-link
 Authorization: Bearer <token>
 ```
 
-Response:
+Deleting a link also removes its associated click records.
 
-```json
-{ "message": "Link deleted." }
+### 7. Retrieve Link Analytics
+
+```http
+GET /api/links/my-link/stats
+Authorization: Bearer <token>
 ```
 
-### Errors
+Analytics include:
 
-Errors are returned as JSON in the form `{ "error": "message" }`.
+- Total clicks
+- Clicks per day
+- Top referring platforms
+- Visitor countries
+- Device types
+- Browsers
+- Operating systems
 
-| Status | Meaning |
+### 8. Generate a QR Code
+
+```http
+GET /api/links/my-link/qr
+Authorization: Bearer <token>
+```
+
+Use `?format=svg` to request an SVG QR code.
+
+### 9. Access a Short Link
+
+```text
+https://linkcraft-backend.vercel.app/my-link
+```
+
+Opening a short link redirects the visitor to its original destination and records the click.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20.11 or newer
+- npm
+- PostgreSQL database (local or hosted)
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/uzzylala/linkcraft-backend.git
+```
+
+Navigate into the project:
+
+```bash
+cd linkcraft-backend
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+### Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+PORT=3000
+NODE_ENV=development
+JWT_SECRET=your_long_random_secret
+DATABASE_URL=your_postgresql_connection_string
+```
+
+| Variable | Description |
 |---|---|
-| 400 | Invalid input (bad URL, slug or label) |
-| 401 | Missing, invalid or expired token, or wrong credentials |
-| 404 | Link not found (or it belongs to another user) |
-| 409 | Email already in use, or slug unavailable |
-| 429 | Rate limit reached |
+| `PORT` | Local server port. Defaults to 3000. |
+| `NODE_ENV` | Application environment. Use `production` for production deployments. |
+| `JWT_SECRET` | Secret used to sign and verify JWT tokens. |
+| `DATABASE_URL` | PostgreSQL connection string. |
 
-## Project structure
+Never commit your `.env` file or expose your database credentials and JWT secret.
 
-```
-linkcraft-backend/
-├── db/
-│   ├── init.js            # Applies schema.sql to the database
-│   └── schema.sql         # users, links and clicks tables
-├── middleware/
-│   ├── authenticate.js    # Verifies the JWT on protected routes
-│   └── rateLimiters.js    # Per-route rate limits
-├── routes/
-│   ├── auth.js            # Register and login
-│   ├── links.js           # Create, list, update, delete, stats, QR
-│   └── redirect.js        # Public redirect and click tracking
-├── utils/
-│   ├── analytics.js       # Bot filtering, platform, device and country detection
-│   ├── code.js            # Random short-code generator
-│   ├── db.js              # All database queries
-│   └── stats.js           # Aggregates clicks into analytics
-└── index.js               # App setup and route mounting
+### Initialize the Database
+
+Run the database initialization script:
+
+```bash
+npm run db:init
 ```
 
-## Design decisions
+This applies the SQL schema and creates the required database tables.
 
-- **302 instead of 301 redirects.** Browsers cache a 301, which would skip the
-  server, so clicks would go uncounted and edited destinations would not take
-  effect for returning visitors.
-- **QR codes encode the short URL.** A printed QR keeps working after the
-  destination is edited, and scans are counted.
-- **Other users' links return 404, not 403,** so codes cannot be enumerated.
-- **Referrer data is unreliable.** In-app browsers and privacy settings strip
-  the `Referer` header, so some clicks show as "direct". A `?src=newsletter`
-  parameter on the short link overrides it for campaigns that need accuracy.
-- **Country comes from an offline GeoIP lookup.** IP addresses are used only
-  for the lookup and are never stored, which keeps visitor data minimal. The
-  trade-off is that unique visitors cannot be counted, only clicks.
-- **Bots are filtered out** of analytics using the User-Agent header.
-- **Slugs are restricted** to letters, digits, `-` and `_`, and reserved words
-  are blocked so they cannot clash with API routes.
-- **Rate limits differ per route:** strict for login, per-user for link
-  creation, generous for public redirects.
-- **Pagination is capped.** The links list defaults to 10 per page and allows
-  at most 50, and results are ordered so links never repeat or go missing
-  between pages.
-- **All storage is in `utils/db.js`,** so changing databases does not touch the
-  routes. It maps database column names (`snake_case`) to the camelCase
-  fields the rest of the code uses.
-- **Indexes match the queries.** Links are indexed by owner and clicks by
-  link and time, so listing links and building stats stay fast as data grows.
-- **Deleting a user or link cascades** to their links and clicks, so no
-  orphaned rows are left behind.
+### Run Locally
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Or start the application normally:
+
+```bash
+npm start
+```
+
+The API will be available at:
+
+```text
+http://localhost:3000
+```
 
 ## Deployment
 
-The app runs as a standard Node.js server, so it fits hosts that run
-long-lived processes, such as Render.
+LinkCraft is deployed on Vercel using its Node.js serverless runtime.
 
-1. Create a hosted PostgreSQL database (for example on Neon) and copy its
-   connection string.
-2. Push the code to GitHub and create a Web Service on your host.
-3. Set the environment variables: `DATABASE_URL`, `JWT_SECRET` and
-   `NODE_ENV=production`.
-4. Set the build command to `npm install` and the start command to
-   `npm start`.
-5. Run `npm run db:init` once against the hosted database to create the tables.
-6. Visit the live URL and run through the register, create link, redirect
-   and stats flow.
+**Live deployment:** https://linkcraft-backend.vercel.app/
 
-If your database provider rejects the connection with an SSL error, add
-`ssl: { rejectUnauthorized: false }` to the `pg.Pool` options in
-`utils/db.js`.
+### Deployment Configuration
 
-Note: free hosting tiers often put idle services to sleep, so the first
-request after a quiet period can be slow.
+The project uses a root-level `vercel.json` configuration to route incoming requests to the existing Express application in `index.js`.
 
-## Roadmap
+The Express application:
 
-- [x] Migrate from in-memory storage to PostgreSQL
-- [x] Delete links
-- [x] Visitor country analytics (GeoIP)
-- [x] Pagination on the links list
+- Starts a local HTTP server during local development.
+- Exports the Express application for Vercel.
+- Avoids starting its own HTTP listener in the Vercel environment.
+
+### Deploying to Vercel
+
+1. Push the project to GitHub.
+2. Import the repository into Vercel.
+3. Configure the project using the repository root as the project root.
+4. Add the required environment variables:
+   - `DATABASE_URL`
+   - `JWT_SECRET`
+   - `NODE_ENV=production`
+5. Deploy the application.
+6. Run `npm run db:init` once against the hosted PostgreSQL database if the schema has not already been initialized.
+7. Test authentication, link creation, updating, deletion, redirection, QR generation, and analytics.
+
+Vercel provides the deployment environment automatically. The application does not need to run `npm start` as a persistent server on Vercel.
+
+## Security and Design Decisions
+
+- **JWT Authentication:** Protects private API endpoints and identifies authenticated users.
+- **Password Hashing:** Passwords are hashed using bcryptjs rather than stored as plain text.
+- **Ownership Validation:** Users cannot access or modify links belonging to other accounts.
+- **Helmet:** Adds HTTP security headers.
+- **Rate Limiting:** Applies different request limits to authentication, link management, and public redirection routes.
+- **HTTP 302 Redirects:** Allows destination changes to take effect and ensures subsequent visits can be counted.
+- **Database Indexing:** Supports efficient link retrieval and click analytics queries.
+- **Cascading Deletes:** Keeps related database records consistent when links or users are deleted.
+- **Minimal Visitor Data:** Uses GeoIP lookup for country-level analytics without storing visitor IP addresses.
+
+## Project Structure
+
+```text
+linkcraft-backend/
+├── db/
+│   ├── init.js
+│   └── schema.sql
+├── middleware/
+│   ├── authenticate.js
+│   └── rateLimiters.js
+├── routes/
+│   ├── auth.js
+│   ├── links.js
+│   └── redirect.js
+├── utils/
+│   ├── analytics.js
+│   ├── code.js
+│   ├── db.js
+│   └── stats.js
+├── index.js
+├── vercel.json
+├── package.json
+└── .gitignore
+```
+
+## Future Improvements
+
+- Automated API integration tests.
+- Expanded analytics and reporting.
+- Improved monitoring and error logging.
+- Additional link-management capabilities.
 
 ## Author
 
-Uzezi Onogomuho
+**Uzezi Onogomuho**
+
+GitHub: https://github.com/uzzylala
+
