@@ -36,7 +36,7 @@ router.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await addUser(normalizedEmail, passwordHash);
 
-  res.status(201).json({ token: signToken(user) });
+  res.status(201).json({ user, token: signToken(user) });
 });
 
 router.post("/login", async (req, res) => {
