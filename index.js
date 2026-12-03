@@ -21,7 +21,7 @@ app.use(helmet());
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.json({ message: "URL shortener API" });
+  res.json({ message: "URL shortener API Running" });
 });
 
 app.use("/api/auth", authLimiter, authRoutes);
